@@ -1,0 +1,26 @@
+# Build output
+dist/
+bin/
+obj/
+
+# Local tooling, downloaded installers and backups
+.tools/
+vendor/downloads/
+vendor/aida-backup/
+
+# Preview/test artifacts
+public-shots/
+previews/
+previews-small/
+verification/
+*.log
+*-log.txt
+*-run-log.txt
+selftest-result.txt
+
+# IDE / OS
+.vs/
+.idea/
+*.user
+Thumbs.db
+desktop.ini
