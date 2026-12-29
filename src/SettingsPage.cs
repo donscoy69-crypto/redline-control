@@ -61,6 +61,54 @@ namespace RedlineControl
             behavior.Children.Add(BuildSettingToggleRow("Не выключать экран", "Блокировать автоматический сон дисплея и системы, пока REDLINE запущен", swWake));
             root.Children.Add(BuildSettingsSection("ПОВЕДЕНИЕ ПАНЕЛИ", behavior));
 
+            // Game mode and desktop-adaptive appearance
+            StackPanel game = new StackPanel();
+            ToggleSwitch swGameAuto = new ToggleSwitch();
+            swGameAuto.OnColor = Palette.GreenColor;
+            swGameAuto.IsOn = _settings.GameAutoEnter;
+            swGameAuto.Toggled += delegate(bool on)
+            {
+                _settings.GameAutoEnter = on;
+                _settings.Save();
+                ShowToast(on ? "Игровой режим будет включаться при запуске игры" : "Автозапуск игрового режима выключен");
+            };
+            game.Children.Add(BuildSettingToggleRow("Автоматически включать игровой режим", "При запуске игры панель переключится в минималистичный HUD с FPS, пингом и температурами", swGameAuto));
+
+            ToggleSwitch swGameDnd = new ToggleSwitch();
+            swGameDnd.OnColor = Palette.VioletColor;
+            swGameDnd.IsOn = _settings.GameDoNotDisturb;
+            swGameDnd.Toggled += delegate(bool on)
+            {
+                _settings.GameDoNotDisturb = on;
+                _settings.Save();
+                ShowToast(on ? "Уведомления не будут мешать во время игры" : "Уведомления снова активны во время игры");
+            };
+            game.Children.Add(BuildSettingToggleRow("Не беспокоить во время игры", "Не показывать всплывающие оповещения о температуре, пока активен игровой режим", swGameDnd));
+
+            ToggleSwitch swTheme = new ToggleSwitch();
+            swTheme.OnColor = Palette.TealColor;
+            swTheme.IsOn = _settings.DesktopThemeEnabled;
+            swTheme.Toggled += delegate(bool on)
+            {
+                _settings.DesktopThemeEnabled = on;
+                _settings.Save();
+                ApplyDesktopSettings();
+            };
+            game.Children.Add(BuildSettingToggleRow("Подстраиваться под обои", "Акцентные цвета фона подбираются по текущим обоям рабочего стола", swTheme));
+
+            ToggleSwitch swWall = new ToggleSwitch();
+            swWall.OnColor = Palette.BlueColor;
+            swWall.IsOn = _settings.WallpaperBackdrop;
+            swWall.Toggled += delegate(bool on)
+            {
+                _settings.WallpaperBackdrop = on;
+                _settings.Save();
+                ApplyDesktopSettings();
+            };
+            game.Children.Add(BuildSettingToggleRow("Обои на фоне панели", "Показывать затемнённые обои за интерфейсом, чтобы панель сочеталась с рабочим столом", swWall));
+
+            root.Children.Add(BuildSettingsSection("ИГРОВОЙ РЕЖИМ И ОФОРМЛЕНИЕ", game));
+
             // Notifications
             StackPanel alerts = new StackPanel();
             ToggleSwitch swAlerts = new ToggleSwitch();
@@ -129,7 +177,12 @@ namespace RedlineControl
 
             _modalPanel.Width = 900;
             _modalPanel.MinWidth = 0;
-            OpenModal(root);
+            ScrollViewer scroll = new ScrollViewer();
+            scroll.VerticalScrollBarVisibility = ScrollBarVisibility.Auto;
+            scroll.HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled;
+            scroll.MaxHeight = 740;
+            scroll.Content = root;
+            OpenModal(scroll);
         }
 
         private Border BuildSettingsSection(string title, UIElement content)

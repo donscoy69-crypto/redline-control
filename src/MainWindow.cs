@@ -20,7 +20,7 @@ namespace RedlineControl
 {
     public partial class MainWindow : Window
     {
-        public const string AppVersion = "1.1.1";
+        public const string AppVersion = "1.2.0";
 
         private readonly AppSettings _settings;
         private readonly bool _previewMode;
@@ -37,6 +37,7 @@ namespace RedlineControl
         private readonly Dictionary<string, Grid> _pages = new Dictionary<string, Grid>();
         private Grid _pageHost;
         private Grid _root;
+        private Backdrop _backdrop;
         private Grid _modalOverlay;
         private Border _modalPanel;
         private Border _toast;
@@ -50,6 +51,7 @@ namespace RedlineControl
         private TextBlock _footerUpdated;
         private TextBlock _footerSource;
         private TextBlock _footerCenter;
+        private Border _headerAccent;
         private RButton _pinButton;
         private RButton _settingsHeaderButton;
         private bool _modalOpen;
@@ -107,6 +109,15 @@ namespace RedlineControl
             _previewCompact = previewCompact;
             _publicPreview = publicPreview;
             _settings = AppSettings.Load();
+            DesktopPalette theme = DesktopPalette.Load();
+            if (!_settings.DesktopThemeEnabled)
+            {
+                theme.Primary = Palette.AccentColor;
+                theme.Secondary = Palette.VioletColor;
+                theme.Tertiary = Palette.TealColor;
+            }
+            theme.ShowWallpaper = _settings.WallpaperBackdrop;
+            DesktopPalette.Current = theme;
             ConfigureWindow();
             BuildUi();
             if (!previewMode) InitTray();
@@ -227,8 +238,8 @@ namespace RedlineControl
         {
             _root = new Grid();
             _root.Background = Palette.B(8, 9, 12);
-            Backdrop backdrop = new Backdrop();
-            _root.Children.Add(backdrop);
+            _backdrop = new Backdrop();
+            _root.Children.Add(_backdrop);
 
             Grid main = new Grid();
             main.RowDefinitions.Add(new RowDefinition { Height = new GridLength(_compactLayout ? 64 : 86) });
@@ -268,6 +279,7 @@ namespace RedlineControl
 
             BuildModalLayer();
             BuildToast();
+            BuildGameLayer();
             Content = _root;
             UpdateHeaderText();
             SetActiveNav("overview", false);
@@ -279,8 +291,10 @@ namespace RedlineControl
             bool c = _compactLayout;
             Border header = new Border();
             header.Height = c ? 64 : 86;
-            header.Background = new SolidColorBrush(Color.FromArgb(226, 10, 12, 17));
-            header.BorderBrush = Palette.A(255, 255, 255, 20);
+            DesktopPalette th = DesktopPalette.Current;
+            Color headerTop = th != null ? Palette.Mix(th.DarkBase, th.Primary, 0.18) : Color.FromRgb(15, 16, 23);
+            header.Background = Palette.Grad(headerTop, Color.FromArgb(226, 10, 12, 17), 90);
+            header.BorderBrush = Palette.A(255, 255, 255, 22);
             header.BorderThickness = new Thickness(0, 0, 0, 1);
             Grid.SetRow(header, 0);
             Grid g = new Grid();
@@ -392,12 +406,24 @@ namespace RedlineControl
             _settingsHeaderButton = Ui.IconButton("settings", "Настройки", OnSettingsClick, false, buttonSize, _headerIconSize);
             _settingsHeaderButton.Margin = new Thickness(c ? 1 : 2, 0, c ? 1 : 2, 0);
             right.Children.Add(_settingsHeaderButton);
+            RButton game = Ui.IconButton("gamepad", "Игровой режим", delegate { ToggleGamePreview(); }, false, buttonSize, _headerIconSize);
+            game.Margin = new Thickness(c ? 1 : 2, 0, c ? 1 : 2, 0);
+            right.Children.Add(game);
             RButton minimize = Ui.IconButton("minimize", "Свернуть в трей", OnMinimizeClick, false, buttonSize, _headerIconSize);
             minimize.Margin = new Thickness(c ? 1 : 2, 0, 0, 0);
             right.Children.Add(minimize);
             Grid.SetColumn(right, 2);
             g.Children.Add(right);
+
+            _headerAccent = new Border();
+            _headerAccent.Height = 3;
+            _headerAccent.VerticalAlignment = VerticalAlignment.Bottom;
+            _headerAccent.HorizontalAlignment = HorizontalAlignment.Stretch;
+            _headerAccent.IsHitTestVisible = false;
+            Grid.SetColumnSpan(_headerAccent, 3);
+            g.Children.Add(_headerAccent);
             header.Child = g;
+            ApplySectionAccent(_currentPage);
             return header;
         }
 
@@ -431,8 +457,10 @@ namespace RedlineControl
             bool c = _compactLayout;
             Border footer = new Border();
             footer.Height = c ? 32 : 46;
-            footer.Background = new SolidColorBrush(Color.FromArgb(232, 7, 9, 13));
-            footer.BorderBrush = Palette.A(255, 255, 255, 14);
+            DesktopPalette ft = DesktopPalette.Current;
+            Color footerTop = ft != null ? Palette.Mix(ft.DarkBase, ft.Tertiary, 0.12) : Color.FromRgb(9, 11, 17);
+            footer.Background = Palette.Grad(Color.FromArgb(232, 7, 9, 13), footerTop, 90);
+            footer.BorderBrush = Palette.A(255, 255, 255, 16);
             footer.BorderThickness = new Thickness(0, 1, 0, 0);
             Grid.SetRow(footer, 2);
             Grid g = new Grid();
@@ -565,6 +593,8 @@ namespace RedlineControl
             RefreshAudioFromSystem(true);
             RefreshPlans(true);
             StartTelemetry();
+            CleanupOrphanPresentMon();
+            StartGameMetrics();
             _clockTimer = new DispatcherTimer();
             _clockTimer.Interval = TimeSpan.FromMilliseconds(500);
             _clockTimer.Tick += delegate
@@ -605,14 +635,17 @@ namespace RedlineControl
             _snap = s;
             _lastSnapshotAt = DateTime.Now;
             _tickCount++;
+            if (_gameRuntime != null) _gameRuntime.SetGateway(s.NetGateway);
             UpdateClocks();
             UpdateChromeFromSnapshot(s);
             UpdateOverview(s);
+            UpdateOverviewHero(s);
             UpdateCooling(s);
             UpdateSystemPage(s);
             UpdateStorage(s);
             UpdateNetwork(s);
             UpdateControl(s);
+            UpdateGameHudMetrics(s);
             ProcessAlerts(s);
             if (_tickCount % 2 == 0) RefreshAudioFromSystem(false);
             if ((DateTime.Now - _plansRefreshed).TotalSeconds > 20) RefreshPlans(false);
@@ -657,6 +690,12 @@ namespace RedlineControl
                 lines.Add("target_window_rect=" + _targetScreenX + "," + _targetScreenY + " " + _workWidthPx + "x" + _workHeightPx + " px");
                 lines.Add("desktop_working_area=" + _displayWorkX + "," + _displayWorkY + " " + _displayWorkWidthPx + "x" + _displayWorkHeightPx + " px");
                 lines.Add("layout_mode=" + (_compactLayout ? (_workHeightPx == _displayHeightPx && _workWidthPx == _displayWidthPx ? "compact-fullscreen" : "compact-scaled") : "full"));
+                GameSessionInfo game = _gameRuntime != null ? _gameRuntime.ActiveGame : null;
+                lines.Add("game_mode=" + (_gameHudActive ? (_gameHudManual ? "manual" : "auto") : "off"));
+                lines.Add("game_name=" + (game != null ? game.Name : (_gameHudManual ? "preview" : "none")));
+                lines.Add("game_fps=" + (_gameRuntime != null && !double.IsNaN(_gameRuntime.LatestFps) ? _gameRuntime.LatestFps.ToString("0", Palette.Ru) : "—"));
+                lines.Add("game_ping_ms=" + (_gameRuntime != null && !double.IsNaN(_gameRuntime.LatestPingMs) ? _gameRuntime.LatestPingMs.ToString("0", Palette.Ru) : "—"));
+                lines.Add("desktop_theme=" + (DesktopPalette.Current != null && DesktopPalette.Current.HasWallpaper ? "wallpaper" : "accent"));
                 lines.Add("cpu_temp_c=" + Ui.FormatTempNumber(s.CpuTemp) + " cpu_load_pct=" + s.CpuLoad.ToString("0.0", Palette.Ru) + " cpu_power_w=" + s.CpuPowerW.ToString("0.00", Palette.Ru));
                 lines.Add("gpu_temp_c=" + Ui.FormatTempNumber(s.GpuTemp) + " gpu_load_pct=" + s.GpuLoad.ToString("0.0", Palette.Ru));
                 lines.Add("ram_used_pct=" + s.RamPercent.ToString("0.0", Palette.Ru) + " processes=" + s.ProcessCount);
@@ -735,10 +774,18 @@ namespace RedlineControl
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
-            if (e.Key == Key.Escape && _modalOpen)
+            if (e.Key == Key.Escape)
             {
-                CloseModal();
-                e.Handled = true;
+                if (_modalOpen)
+                {
+                    CloseModal();
+                    e.Handled = true;
+                }
+                else if (_gameHudActive)
+                {
+                    OnHudExitClick(null, EventArgs.Empty);
+                    e.Handled = true;
+                }
             }
         }
 
@@ -806,6 +853,8 @@ namespace RedlineControl
             try { if (_tray != null) { _tray.Visible = false; _tray.Dispose(); } } catch { }
             try { if (_clockTimer != null) _clockTimer.Stop(); } catch { }
             try { if (_toastTimer != null) _toastTimer.Stop(); } catch { }
+            try { if (_gameTimer != null) _gameTimer.Stop(); } catch { }
+            try { if (_gameRuntime != null) { _gameRuntime.GameStarted -= OnGameStarted; _gameRuntime.GameExited -= OnGameExited; _gameRuntime.Dispose(); } } catch { }
             try { WakeLockService.Set(false); } catch { }
             base.OnClosed(e);
         }
@@ -816,6 +865,7 @@ namespace RedlineControl
             _currentPage = id;
             foreach (KeyValuePair<string, Grid> kv in _pages) kv.Value.Visibility = kv.Key == id ? Visibility.Visible : Visibility.Collapsed;
             SetActiveNav(id, true);
+            ApplySectionAccent(id);
             if (id == "control")
             {
                 RefreshAudioFromSystem(true);
@@ -830,13 +880,22 @@ namespace RedlineControl
                 bool active = key == id;
                 RButton b = _navButtons[key];
                 if (active)
+                {
+                    Color sc = SectionColor(key);
+                    Color scHot = Palette.Mix(sc, Colors.White, 0.22);
+                    Color scDark = Palette.Mix(sc, Colors.Black, 0.18);
                     b.SetPalette(
-                        Palette.Grad(Color.FromRgb(255, 64, 82), Color.FromRgb(224, 35, 65), 0),
-                        Palette.Grad(Color.FromRgb(255, 94, 108), Color.FromRgb(243, 49, 82), 0),
-                        Palette.Grad(Color.FromRgb(229, 44, 65), Color.FromRgb(186, 26, 52), 0),
-                        Palette.A(255, 140, 146, 72), Palette.A(255, 170, 170, 130), Palette.A(255, 150, 150, 150));
+                        Palette.Grad(sc, scHot, 0),
+                        Palette.Grad(scHot, Palette.Mix(sc, Colors.White, 0.42), 0),
+                        Palette.Grad(scDark, Palette.Mix(sc, Colors.Black, 0.30), 0),
+                        Palette.A(sc, 120), Palette.A(sc, 160), Palette.A(sc, 180));
+                    b.Effect = Ui.IosShadow(sc, 0.30, 10, 1);
+                }
                 else
+                {
                     b.SetPalette(Brushes.Transparent, Palette.A(255, 255, 255, 14), Palette.A(255, 255, 255, 26), Brushes.Transparent, Palette.A(255, 255, 255, 18), Palette.A(255, 255, 255, 30));
+                    b.Effect = null;
+                }
                 TextBlock tb = _navTexts[key];
                 tb.Foreground = active ? Palette.White : Palette.Muted;
                 StackPanel sp = _navPanels[key];
@@ -848,7 +907,7 @@ namespace RedlineControl
             }
         }
 
-        private void ShowToast(string message, Color? color = null)
+        private void ShowToast(string message, Color? color = null, double seconds = 3.2)
         {
             if (_toast == null || _toastText == null) return;
             _toastText.Text = message ?? "";
@@ -857,6 +916,7 @@ namespace RedlineControl
             _toastText.Foreground = Palette.B(Palette.Mix(c, Colors.White, 0.48));
             _toast.Visibility = Visibility.Visible;
             _toastTimer.Stop();
+            _toastTimer.Interval = TimeSpan.FromSeconds(seconds);
             _toastTimer.Start();
         }
 
@@ -891,6 +951,12 @@ namespace RedlineControl
         private void ProcessAlerts(TelemetrySnapshot s)
         {
             if (!_settings.AlertsEnabled)
+            {
+                _cpuAlertState = 0;
+                _gpuAlertState = 0;
+                return;
+            }
+            if (_gameHudActive && _settings.GameDoNotDisturb)
             {
                 _cpuAlertState = 0;
                 _gpuAlertState = 0;

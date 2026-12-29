@@ -5,6 +5,89 @@ using System.Windows.Media;
 
 namespace RedlineControl
 {
+    public class Sparkline : FrameworkElement
+    {
+        private double[] _values = new double[0];
+        private Color _stroke = Palette.GreenColor;
+        private double _thickness = 2.0;
+        private bool _fill;
+        private double _min = double.NaN;
+        private double _max = double.NaN;
+
+        public double[] Values { get { return _values; } set { _values = value ?? new double[0]; InvalidateVisual(); } }
+        public Color Stroke { get { return _stroke; } set { _stroke = value; InvalidateVisual(); } }
+        public double StrokeThickness { get { return _thickness; } set { _thickness = value; InvalidateVisual(); } }
+        public bool Fill { get { return _fill; } set { _fill = value; InvalidateVisual(); } }
+        public double MinValue { get { return _min; } set { _min = value; InvalidateVisual(); } }
+        public double MaxValue { get { return _max; } set { _max = value; InvalidateVisual(); } }
+
+        protected override void OnRender(DrawingContext dc)
+        {
+            base.OnRender(dc);
+            double w = ActualWidth, h = ActualHeight;
+            if (w <= 0 || h <= 0 || _values.Length < 2) return;
+
+            double min = double.PositiveInfinity, max = double.NegativeInfinity;
+            bool any = false;
+            for (int i = 0; i < _values.Length; i++)
+            {
+                double v = _values[i];
+                if (double.IsNaN(v) || double.IsInfinity(v)) continue;
+                if (v < min) min = v;
+                if (v > max) max = v;
+                any = true;
+            }
+            if (!any) return;
+            if (!double.IsNaN(_min)) min = _min;
+            if (!double.IsNaN(_max)) max = _max;
+            if (max - min < 1e-9) max = min + 1;
+
+            double xStep = w / (_values.Length - 1);
+            StreamGeometry geo = new StreamGeometry();
+            using (StreamGeometryContext ctx = geo.Open())
+            {
+                bool started = false;
+                for (int i = 0; i < _values.Length; i++)
+                {
+                    double v = _values[i];
+                    if (double.IsNaN(v) || double.IsInfinity(v)) { started = false; continue; }
+                    double x = i * xStep;
+                    double y = h - 2.0 - (v - min) / (max - min) * (h - 4.0);
+                    if (!started) { ctx.BeginFigure(new Point(x, y), false, false); started = true; }
+                    else ctx.LineTo(new Point(x, y), true, false);
+                }
+            }
+            geo.Freeze();
+            if (_fill)
+            {
+                StreamGeometry fill = new StreamGeometry();
+                using (StreamGeometryContext ctx = fill.Open())
+                {
+                    bool started = false;
+                    for (int i = 0; i < _values.Length; i++)
+                    {
+                        double v = _values[i];
+                        if (double.IsNaN(v) || double.IsInfinity(v)) { started = false; continue; }
+                        double x = i * xStep;
+                        double y = h - 2.0 - (v - min) / (max - min) * (h - 4.0);
+                        if (!started) { ctx.BeginFigure(new Point(x, h), true, true); ctx.LineTo(new Point(x, y), true, false); started = true; }
+                        else ctx.LineTo(new Point(x, y), true, false);
+                    }
+                    ctx.LineTo(new Point((_values.Length - 1) * xStep, h), true, false);
+                }
+                fill.Freeze();
+                LinearGradientBrush fillBrush = new LinearGradientBrush(Palette.A(_stroke, 46).Color, Palette.A(_stroke, 4).Color, 90);
+                fillBrush.Freeze();
+                dc.DrawGeometry(fillBrush, null, fill);
+            }
+            Pen pen = new Pen(Palette.B(_stroke), _thickness);
+            pen.StartLineCap = PenLineCap.Round;
+            pen.EndLineCap = PenLineCap.Round;
+            pen.Freeze();
+            dc.DrawGeometry(null, pen, geo);
+        }
+    }
+
     public class MeterBar : FrameworkElement
     {
         private double _value;

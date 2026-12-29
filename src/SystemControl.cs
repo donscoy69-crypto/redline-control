@@ -17,6 +17,11 @@ namespace RedlineControl
         public bool AlertsEnabled = true;
         public double CpuWarn = 80.0;
         public double GpuWarn = 80.0;
+        public bool GameAutoEnter = true;
+        public bool GameDoNotDisturb = true;
+        public bool DesktopThemeEnabled = true;
+        public bool WallpaperBackdrop = true;
+        public string OverviewStyle = "compact";
 
         private static string Dir
         {
@@ -45,6 +50,11 @@ namespace RedlineControl
                     double d;
                     if (key == "Topmost") s.Topmost = value == "1" || value.Equals("true", StringComparison.OrdinalIgnoreCase);
                     else if (key == "AlertsEnabled") s.AlertsEnabled = value == "1" || value.Equals("true", StringComparison.OrdinalIgnoreCase);
+                    else if (key == "GameAutoEnter") s.GameAutoEnter = value == "1" || value.Equals("true", StringComparison.OrdinalIgnoreCase);
+                    else if (key == "GameDoNotDisturb") s.GameDoNotDisturb = value == "1" || value.Equals("true", StringComparison.OrdinalIgnoreCase);
+                    else if (key == "DesktopThemeEnabled") s.DesktopThemeEnabled = value == "1" || value.Equals("true", StringComparison.OrdinalIgnoreCase);
+                    else if (key == "WallpaperBackdrop") s.WallpaperBackdrop = value == "1" || value.Equals("true", StringComparison.OrdinalIgnoreCase);
+                    else if (key == "OverviewStyle") s.OverviewStyle = (value == "minimal" || value == "dense" || value == "hero") ? value : "compact";
                     else if (key == "CpuWarn" && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) s.CpuWarn = TelemetryService.Clamp(d, 50, 100);
                     else if (key == "GpuWarn" && double.TryParse(value, NumberStyles.Float, CultureInfo.InvariantCulture, out d)) s.GpuWarn = TelemetryService.Clamp(d, 50, 100);
                 }
@@ -62,6 +72,11 @@ namespace RedlineControl
                 sb.AppendLine("# REDLINE Control — пользовательские настройки");
                 sb.AppendLine("Topmost=" + (Topmost ? "1" : "0"));
                 sb.AppendLine("AlertsEnabled=" + (AlertsEnabled ? "1" : "0"));
+                sb.AppendLine("GameAutoEnter=" + (GameAutoEnter ? "1" : "0"));
+                sb.AppendLine("GameDoNotDisturb=" + (GameDoNotDisturb ? "1" : "0"));
+                sb.AppendLine("DesktopThemeEnabled=" + (DesktopThemeEnabled ? "1" : "0"));
+                sb.AppendLine("WallpaperBackdrop=" + (WallpaperBackdrop ? "1" : "0"));
+                sb.AppendLine("OverviewStyle=" + (OverviewStyle == "minimal" || OverviewStyle == "dense" || OverviewStyle == "hero" ? OverviewStyle : "compact"));
                 sb.AppendLine("CpuWarn=" + CpuWarn.ToString("0.#", CultureInfo.InvariantCulture));
                 sb.AppendLine("GpuWarn=" + GpuWarn.ToString("0.#", CultureInfo.InvariantCulture));
                 File.WriteAllText(FilePath, sb.ToString(), Encoding.UTF8);

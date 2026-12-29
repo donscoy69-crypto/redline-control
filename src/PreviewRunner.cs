@@ -71,6 +71,11 @@ namespace RedlineControl
                         window.RenderToPng(Path.Combine(outputDir, "05b-network-ping.png"));
                     }
                 }
+                window.PreviewToggleGameHud();
+                await Task.Delay(700);
+                window.RenderToPng(Path.Combine(outputDir, "09-game-hud.png"));
+                window.PreviewToggleGameHud();
+                await Task.Delay(300);
                 window.PreviewNavigate("control");
                 await Task.Delay(400);
                 window.PreviewOpenSettings();

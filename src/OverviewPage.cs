@@ -9,6 +9,8 @@ namespace RedlineControl
 {
     public partial class MainWindow
     {
+        public static string PreviewOverviewStyle = "";
+
         private class ProcRowUi
         {
             public Border Root;
@@ -82,21 +84,113 @@ namespace RedlineControl
 
         private void BuildOverview()
         {
+            string style = ResolveOverviewStyle();
+            Grid page;
+            if (style == "minimal") page = BuildOverviewMinimal();
+            else if (style == "dense") page = BuildOverviewDense();
+            else if (style == "hero") page = BuildOverviewHero();
+            else page = BuildOverviewCompact();
+            _pages["overview"] = page;
+        }
+
+        private string ResolveOverviewStyle()
+        {
+            if (!string.IsNullOrEmpty(PreviewOverviewStyle)) return PreviewOverviewStyle;
+            return _settings != null && !string.IsNullOrEmpty(_settings.OverviewStyle) ? _settings.OverviewStyle : "compact";
+        }
+
+        private Grid BuildOverviewCompact()
+        {
             Grid page = new Grid();
             page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(356) });
             page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(18) });
-            page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(272) });
-            page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(18) });
-            page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(218) });
+            page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(472) });
+            AddOverviewColumns(page);
+
+            Border cpu = BuildCpuOverviewCard();
+            page.Children.Add(cpu);
+            Grid.SetRow(cpu, 0);
+            Grid.SetColumn(cpu, 0);
+
+            Border gpu = BuildGpuOverviewCard();
+            page.Children.Add(gpu);
+            Grid.SetRow(gpu, 0);
+            Grid.SetColumn(gpu, 2);
+
+            Border sys = BuildSystemOverviewCard();
+            page.Children.Add(sys);
+            Grid.SetRow(sys, 0);
+            Grid.SetColumn(sys, 4);
+
+            Border chart = BuildLoadChartCard();
+            page.Children.Add(chart);
+            Grid.SetRow(chart, 2);
+            Grid.SetColumn(chart, 0);
+
+            Border net = BuildNetworkOverviewCard();
+            page.Children.Add(net);
+            Grid.SetRow(net, 2);
+            Grid.SetColumn(net, 2);
+
+            Border procs = BuildProcessesCard();
+            procs.Height = 218;
+            procs.VerticalAlignment = VerticalAlignment.Top;
+            page.Children.Add(procs);
+            Grid.SetRow(procs, 2);
+            Grid.SetColumn(procs, 4);
+
+            BuildQuickControlCard();
+            BuildCoolingOverviewCard();
+            return page;
+        }
+
+        private Grid BuildOverviewMinimal()
+        {
+            Grid page = new Grid();
+            page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(356) });
             page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(724) });
             page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
             page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(536) });
             page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
             page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-            page.Children.Add(BuildCpuOverviewCard());
-            Grid.SetRow((UIElement)page.Children[0], 0);
-            Grid.SetColumn((UIElement)page.Children[0], 0);
+            Border cpu = BuildCpuOverviewCard();
+            page.Children.Add(cpu);
+            Grid.SetRow(cpu, 0);
+            Grid.SetColumn(cpu, 0);
+
+            Border gpu = BuildGpuOverviewCard();
+            page.Children.Add(gpu);
+            Grid.SetRow(gpu, 0);
+            Grid.SetColumn(gpu, 2);
+
+            Border sys = BuildSystemOverviewCard();
+            page.Children.Add(sys);
+            Grid.SetRow(sys, 0);
+            Grid.SetColumn(sys, 4);
+
+            BuildLoadChartCard();
+            BuildNetworkOverviewCard();
+            BuildProcessesCard();
+            BuildQuickControlCard();
+            BuildCoolingOverviewCard();
+            return page;
+        }
+
+        private Grid BuildOverviewDense()
+        {
+            Grid page = new Grid();
+            page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(356) });
+            page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(18) });
+            page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(272) });
+            page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(18) });
+            page.RowDefinitions.Add(new RowDefinition { Height = new GridLength(218) });
+            AddOverviewColumns(page);
+
+            Border cpu = BuildCpuOverviewCard();
+            page.Children.Add(cpu);
+            Grid.SetRow(cpu, 0);
+            Grid.SetColumn(cpu, 0);
 
             Border gpu = BuildGpuOverviewCard();
             page.Children.Add(gpu);
@@ -133,7 +227,16 @@ namespace RedlineControl
             page.Children.Add(cooling);
             Grid.SetRow(cooling, 4);
             Grid.SetColumn(cooling, 4);
-            _pages["overview"] = page;
+            return page;
+        }
+
+        private static void AddOverviewColumns(Grid page)
+        {
+            page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(724) });
+            page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
+            page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(536) });
+            page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(18) });
+            page.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         }
 
         private Border BuildCpuOverviewCard()
@@ -467,6 +570,9 @@ namespace RedlineControl
 
         private Border BuildLoadChartCard()
         {
+            bool hero = ResolveOverviewStyle() == "hero";
+            Color cpuColor = hero ? NeonOrange : Palette.AccentColor;
+            Color gpuColor = hero ? NeonPink : Palette.AmberColor;
             Border card = Ui.Card(null, 18, 0);
             card.Padding = new Thickness(20, 16, 20, 14);
             Grid inner = new Grid();
@@ -475,20 +581,20 @@ namespace RedlineControl
             StackPanel legends = new StackPanel();
             legends.Orientation = Orientation.Horizontal;
             legends.VerticalAlignment = VerticalAlignment.Center;
-            StackPanel l1 = CreateLegend(Palette.AccentColor, "CPU", out _ovChartCpuNow, 12.5);
-            StackPanel l2 = CreateLegend(Palette.AmberColor, "GPU", out _ovChartGpuNow, 12.5);
+            StackPanel l1 = CreateLegend(cpuColor, "CPU", out _ovChartCpuNow, 12.5);
+            StackPanel l2 = CreateLegend(gpuColor, "GPU", out _ovChartGpuNow, 12.5);
             l2.Margin = new Thickness(18, 0, 0, 0);
             legends.Children.Add(l1);
             legends.Children.Add(l2);
             TextBlock sub;
-            inner.Children.Add(CreateCardHeader("activity", Palette.AccentColor, "Динамика нагрузки", "Загрузка CPU и GPU · последние 90 секунд", out sub, legends));
+            inner.Children.Add(CreateCardHeader("activity", cpuColor, "Динамика нагрузки", "Загрузка CPU и GPU · последние 90 секунд", out sub, legends));
             _ovLoadChart = new LineChart();
             _ovLoadChart.Min = 0;
             _ovLoadChart.Max = 100;
             _ovLoadChart.LabelFormat = "{0:0}%";
             _ovLoadChart.Margin = new Thickness(-2, 6, -2, 0);
-            _ovLoadChart.AddSeries("CPU", Palette.AccentColor, true, 2.2);
-            _ovLoadChart.AddSeries("GPU", Palette.AmberColor, false, 1.9);
+            _ovLoadChart.AddSeries("CPU", cpuColor, true, 2.2);
+            _ovLoadChart.AddSeries("GPU", gpuColor, false, 1.9);
             Grid.SetRow(_ovLoadChart, 1);
             inner.Children.Add(_ovLoadChart);
             card.Child = inner;
@@ -641,6 +747,8 @@ namespace RedlineControl
 
         private Border BuildProcessesCard()
         {
+            bool hero = ResolveOverviewStyle() == "hero";
+            Color headerAccent = hero ? NeonViolet : Palette.AccentColor;
             Border card = Ui.Card(null, 18, 0);
             card.Padding = new Thickness(20, 16, 20, 12);
             Grid inner = new Grid();
@@ -653,10 +761,10 @@ namespace RedlineControl
             _ovProcCount = new StatePill(10.8);
             _ovProcCount.Margin = new Thickness(0, 0, 9, 0);
             right.Children.Add(_ovProcCount);
-            RButton tasks = Ui.Button("Диспетчер задач", "terminal", delegate { LaunchTool("taskmgr"); }, false, false, false, 32, 11.5);
+            RButton tasks = Ui.Button("Диспетчер задач", "terminal", delegate { LaunchTool("taskmgr"); }, hero, false, false, 32, 11.5);
             right.Children.Add(tasks);
             TextBlock sub;
-            inner.Children.Add(CreateCardHeader("activity", Palette.AccentColor, "Активные процессы", "Топ по загрузке CPU · обновление каждые 2 секунды", out sub, right));
+            inner.Children.Add(CreateCardHeader("activity", headerAccent, "Активные процессы", "Топ по загрузке CPU · обновление каждые 2 секунды", out sub, right));
             Grid cols = new Grid();
             cols.Margin = new Thickness(42, 6, 0, 0);
             cols.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });

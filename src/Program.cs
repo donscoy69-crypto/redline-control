@@ -24,6 +24,12 @@ namespace RedlineControl
                 {
                     if (args[i] == "--compact" || args[i] == "--small") compact = true;
                     if (args[i] == "--public" || args[i] == "--sanitize") publicPreview = true;
+                    if (args[i] == "--overview-style" && i + 1 < args.Length)
+                    {
+                        string style = args[i + 1];
+                        MainWindow.PreviewOverviewStyle = (style == "minimal" || style == "dense" || style == "hero") ? style : "compact";
+                        i++;
+                    }
                 }
                 return PreviewRunner.Run(dir, compact, publicPreview);
             }

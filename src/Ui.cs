@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 using System.Windows.Shapes;
 
 namespace RedlineControl
@@ -159,27 +160,43 @@ namespace RedlineControl
             Border b = new Border();
             b.CornerRadius = new CornerRadius(radius);
             b.Padding = new Thickness(padding);
-            b.BorderBrush = Palette.A(Palette.White.Color, 28);
             b.BorderThickness = new Thickness(1);
             if (accent.HasValue)
             {
                 Color a = accent.Value;
+                b.BorderBrush = Palette.A(Palette.Mix(a, Colors.White, 0.22), 120);
                 LinearGradientBrush bg = new LinearGradientBrush();
                 bg.StartPoint = new Point(0, 0);
                 bg.EndPoint = new Point(1, 1);
-                bg.GradientStops.Add(new GradientStop(Color.FromArgb(255, (byte)(19 + a.R * 0.035), (byte)(22 + a.G * 0.035), (byte)(30 + a.B * 0.035)), 0));
-                bg.GradientStops.Add(new GradientStop(Color.FromArgb(255, (byte)(13 + a.R * 0.015), (byte)(15 + a.G * 0.015), (byte)(21 + a.B * 0.015)), 0.55));
-                bg.GradientStops.Add(new GradientStop(Palette.CardBottomColor, 1));
+                bg.GradientStops.Add(new GradientStop(Color.FromArgb(255, (byte)(18 + a.R * 0.22), (byte)(20 + a.G * 0.22), (byte)(30 + a.B * 0.22)), 0));
+                bg.GradientStops.Add(new GradientStop(Color.FromArgb(255, (byte)(14 + a.R * 0.11), (byte)(15 + a.G * 0.11), (byte)(22 + a.B * 0.11)), 0.55));
+                bg.GradientStops.Add(new GradientStop(Palette.Mix(Palette.CardBottomColor, a, 0.10), 1));
                 bg.Freeze();
                 b.Background = bg;
             }
             else
             {
-                b.Background = Palette.Grad(Palette.CardTopColor, Palette.CardBottomColor, 90);
+                b.BorderBrush = Palette.A(Palette.Mix(Palette.VioletColor, Colors.White, 0.08), 34);
+                b.Background = Palette.Grad(
+                    Palette.Mix(Palette.CardTopColor, Palette.VioletColor, 0.12),
+                    Palette.Mix(Palette.CardBottomColor, Palette.VioletColor, 0.07), 90);
             }
             b.SnapsToDevicePixels = true;
             b.UseLayoutRounding = true;
             return b;
+        }
+
+        public static DropShadowEffect IosShadow(Color color, double opacity = 0.34, double blur = 12, double depth = 2)
+        {
+            DropShadowEffect e = new DropShadowEffect();
+            e.Color = color;
+            e.BlurRadius = blur;
+            e.ShadowDepth = depth;
+            e.Direction = 270;
+            e.Opacity = opacity;
+            e.RenderingBias = RenderingBias.Performance;
+            e.Freeze();
+            return e;
         }
 
         public static Border Pill(string text, Color color, double fontSize = 11)
@@ -257,33 +274,44 @@ namespace RedlineControl
         {
             RButton b = new RButton();
             b.Height = height;
-            b.Padding = new Thickness(text == null ? 0 : 15, 0, text == null ? 0 : 15, 0);
-            b.CornerRadius = new CornerRadius(12);
+            b.Padding = new Thickness(text == null ? 0 : 16, 0, text == null ? 0 : 16, 0);
+            b.CornerRadius = new CornerRadius(14);
+            Color shadowColor = Color.FromRgb(0, 0, 0);
+            double shadowOpacity = 0.16;
             if (primary)
             {
+                Color hot = Color.FromRgb(255, 146, 62);
+                Color mid = Color.FromRgb(255, 61, 154);
+                Color dark = Color.FromRgb(164, 75, 255);
                 b.SetPalette(
-                    Palette.Grad(Palette.AccentHotColor, Palette.AccentColor, 0),
-                    Palette.Grad(Color.FromRgb(255, 137, 106), Color.FromRgb(255, 71, 88), 0),
-                    Palette.Grad(Palette.AccentColor, Palette.AccentDarkColor, 0),
-                    Palette.A(255, 255, 255, 0), Palette.A(255, 255, 255, 0), Palette.A(255, 255, 255, 0));
+                    Palette.Grad(new Color[] { Palette.Mix(hot, Colors.White, 0.15), mid, dark }, new double[] { 0, 0.52, 1 }, 0),
+                    Palette.Grad(new Color[] { Palette.Mix(hot, Colors.White, 0.32), Palette.Mix(mid, Colors.White, 0.10), dark }, new double[] { 0, 0.52, 1 }, 0),
+                    Palette.Grad(mid, Palette.Mix(dark, Colors.Black, 0.10), 0),
+                    Palette.A(255, 255, 255, 70), Palette.A(255, 255, 255, 150), Palette.A(255, 255, 255, 90));
+                shadowColor = mid;
+                shadowOpacity = 0.42;
             }
             else if (danger)
             {
                 b.SetPalette(
-                    Palette.A(255, 62, 78, 24), Palette.A(255, 62, 78, 48), Palette.A(255, 62, 78, 72),
-                    Palette.A(255, 78, 92, 70), Palette.A(255, 78, 92, 140), Palette.A(255, 78, 92, 170));
+                    Palette.A(255, 62, 78, 34), Palette.A(255, 62, 78, 64), Palette.A(255, 62, 78, 88),
+                    Palette.A(255, 78, 92, 96), Palette.A(255, 78, 92, 180), Palette.A(255, 78, 92, 210));
+                shadowColor = Palette.RedColor;
+                shadowOpacity = 0.30;
             }
             else if (ghost)
             {
                 b.SetPalette(
-                    Brushes.Transparent, Palette.A(255, 255, 255, 14), Palette.A(255, 255, 255, 26),
-                    Brushes.Transparent, Palette.A(255, 255, 255, 22), Palette.A(255, 255, 255, 32));
+                    Palette.A(255, 255, 255, 12), Palette.A(255, 255, 255, 22), Palette.A(255, 255, 255, 34),
+                    Palette.A(255, 255, 255, 20), Palette.A(255, 255, 255, 44), Palette.A(255, 255, 255, 56));
             }
             else
             {
                 b.SetPalette(
-                    Palette.A(255, 255, 255, 15), Palette.A(255, 255, 255, 28), Palette.A(255, 255, 255, 42),
-                    Palette.A(255, 255, 255, 28), Palette.A(255, 255, 255, 58), Palette.A(255, 255, 255, 84));
+                    Palette.Grad(Color.FromArgb(255, 46, 49, 62), Color.FromArgb(255, 28, 30, 40), 90),
+                    Palette.Grad(Color.FromArgb(255, 62, 66, 84), Color.FromArgb(255, 36, 38, 50), 90),
+                    Palette.Grad(Color.FromArgb(255, 32, 34, 44), Color.FromArgb(255, 22, 24, 33), 90),
+                    Palette.A(255, 255, 255, 40), Palette.A(255, 255, 255, 80), Palette.A(255, 255, 255, 60));
             }
             Color fg = primary ? Colors.White : (danger ? Palette.RedColor : Palette.TextColor);
             StackPanel sp = new StackPanel();
@@ -303,6 +331,7 @@ namespace RedlineControl
                 sp.Children.Add(tb);
             }
             b.Child = sp;
+            b.Effect = IosShadow(shadowColor, shadowOpacity, 12, 2);
             if (onClick != null) b.Click += onClick;
             if (tooltip != null) ToolTipService.SetToolTip(b, tooltip);
             return b;
@@ -313,15 +342,24 @@ namespace RedlineControl
             RButton b = new RButton();
             b.Width = size;
             b.Height = size;
-            b.CornerRadius = new CornerRadius(11);
+            b.CornerRadius = new CornerRadius(12);
             if (active)
-                b.SetPalette(Palette.A(Palette.AccentColor, 44), Palette.A(Palette.AccentColor, 78), Palette.A(Palette.AccentColor, 96), Palette.A(Palette.AccentColor, 120), Palette.A(Palette.AccentColor, 200), Palette.A(Palette.AccentColor, 220));
+            {
+                b.SetPalette(
+                    Palette.Grad(Palette.Mix(Palette.AccentColor, Colors.White, 0.14), Palette.AccentColor, 0),
+                    Palette.Grad(Palette.Mix(Palette.AccentHotColor, Colors.White, 0.22), Palette.AccentHotColor, 0),
+                    Palette.Grad(Palette.AccentColor, Palette.AccentDarkColor, 0),
+                    Palette.A(Palette.AccentHotColor, 150), Palette.A(255, 255, 255, 190), Palette.A(Palette.AccentDarkColor, 150));
+            }
             else
-                b.SetPalette(Brushes.Transparent, Palette.A(255, 255, 255, 18), Palette.A(255, 255, 255, 32), Brushes.Transparent, Palette.A(255, 255, 255, 30), Palette.A(255, 255, 255, 50));
+                b.SetPalette(
+                    Palette.A(255, 255, 255, 12), Palette.A(255, 255, 255, 24), Palette.A(255, 255, 255, 36),
+                    Palette.A(255, 255, 255, 26), Palette.A(255, 255, 255, 52), Palette.A(255, 255, 255, 64));
             Grid g = new Grid();
-            UIElement ic = Icon(icon, iconSize, active ? Palette.AccentHotColor : Palette.MutedColor);
+            UIElement ic = Icon(icon, iconSize, active ? Colors.White : Palette.MutedColor);
             g.Children.Add(ic);
             b.Child = g;
+            b.Effect = active ? IosShadow(Palette.AccentColor, 0.38, 10, 2) : IosShadow(Color.FromRgb(0, 0, 0), 0.14, 8, 1);
             if (onClick != null) b.Click += onClick;
             if (tooltip != null) ToolTipService.SetToolTip(b, tooltip);
             return b;
@@ -468,7 +506,8 @@ namespace RedlineControl
             { "bolt", "M13 2 L4 14 L11 14 L10 22 L20 9 L13 9 Z" },
             { "activity", "M2 12 L6 12 L9 4 L14 20 L17 12 L22 12" },
             { "display", "M3 4 L21 4 L21 17 L3 17 Z M8 21 L16 21 M12 17 L12 21" },
-            { "search", "M10.5 4 A6.5 6.5 0 1 0 10.5 17 A6.5 6.5 0 1 0 10.5 4 Z M15.5 15.5 L21 21" }
+            { "search", "M10.5 4 A6.5 6.5 0 1 0 10.5 17 A6.5 6.5 0 1 0 10.5 4 Z M15.5 15.5 L21 21" },
+            { "gamepad", "M7 7 L17 7 A2 2 0 0 1 19 9 L19 15 A2 2 0 0 1 17 17 L15 17 L15 19 L9 19 L9 17 L7 17 A2 2 0 0 1 5 15 L5 9 A2 2 0 0 1 7 7 Z M8.5 10.5 L8.5 13.5 M7 12 L10 12 M15.5 10.5 L15.5 13.5 M14 12 L17 12" }
         };
     }
 

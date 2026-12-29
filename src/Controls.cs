@@ -13,53 +13,100 @@ namespace RedlineControl
             base.OnRender(dc);
             double w = ActualWidth, h = ActualHeight;
             if (w <= 0 || h <= 0) return;
+
+            DesktopPalette theme = DesktopPalette.Current;
+            Color primary = theme != null ? theme.Primary : Palette.AccentColor;
+            Color secondary = theme != null ? theme.Secondary : Palette.VioletColor;
+            Color tertiary = theme != null ? theme.Tertiary : Palette.TealColor;
+            Color darkBase = theme != null ? theme.DarkBase : Color.FromRgb(8, 9, 12);
+
             LinearGradientBrush baseBrush = new LinearGradientBrush();
             baseBrush.StartPoint = new Point(0, 0);
             baseBrush.EndPoint = new Point(1, 1);
-            baseBrush.GradientStops.Add(new GradientStop(Color.FromRgb(7, 9, 13), 0));
-            baseBrush.GradientStops.Add(new GradientStop(Color.FromRgb(8, 10, 15), 0.48));
+            baseBrush.GradientStops.Add(new GradientStop(Palette.Mix(darkBase, primary, 0.10), 0));
+            baseBrush.GradientStops.Add(new GradientStop(Palette.Mix(darkBase, secondary, 0.07), 0.48));
             baseBrush.GradientStops.Add(new GradientStop(Color.FromRgb(5, 6, 9), 1));
             baseBrush.Freeze();
             dc.DrawRectangle(baseBrush, null, new Rect(0, 0, w, h));
 
-            RadialGradientBrush redGlow = new RadialGradientBrush();
-            redGlow.Center = new Point(0.16, -0.05);
-            redGlow.GradientOrigin = new Point(0.16, -0.05);
-            redGlow.RadiusX = 0.48;
-            redGlow.RadiusY = 0.63;
-            redGlow.GradientStops.Add(new GradientStop(Color.FromArgb(46, 255, 45, 70), 0));
-            redGlow.GradientStops.Add(new GradientStop(Color.FromArgb(16, 255, 45, 70), 0.5));
-            redGlow.GradientStops.Add(new GradientStop(Color.FromArgb(0, 255, 45, 70), 1));
-            redGlow.Freeze();
-            dc.DrawRectangle(redGlow, null, new Rect(0, 0, w, h));
+            // Faint wallpaper preview — the panel inherits the desktop mood.
+            if (theme != null && theme.ShowWallpaper && theme.WallpaperImage != null)
+            {
+                double sw = theme.WallpaperImage.PixelWidth;
+                double sh = theme.WallpaperImage.PixelHeight;
+                if (sw > 0 && sh > 0)
+                {
+                    double scale = Math.Max(w / sw, h / sh);
+                    double dw = sw * scale;
+                    double dh = sh * scale;
+                    Rect dest = new Rect((w - dw) / 2.0, (h - dh) / 2.0, dw, dh);
+                    dc.PushOpacity(0.15);
+                    dc.DrawImage(theme.WallpaperImage, dest);
+                    dc.Pop();
+                }
+            }
 
-            RadialGradientBrush violetGlow = new RadialGradientBrush();
-            violetGlow.Center = new Point(0.86, 1.06);
-            violetGlow.GradientOrigin = new Point(0.86, 1.06);
-            violetGlow.RadiusX = 0.40;
-            violetGlow.RadiusY = 0.55;
-            violetGlow.GradientStops.Add(new GradientStop(Color.FromArgb(28, 124, 86, 255), 0));
-            violetGlow.GradientStops.Add(new GradientStop(Color.FromArgb(8, 124, 86, 255), 0.55));
-            violetGlow.GradientStops.Add(new GradientStop(Color.FromArgb(0, 124, 86, 255), 1));
-            violetGlow.Freeze();
-            dc.DrawRectangle(violetGlow, null, new Rect(0, 0, w, h));
+            // Readability veil over the wallpaper.
+            LinearGradientBrush veil = new LinearGradientBrush();
+            veil.StartPoint = new Point(0, 0);
+            veil.EndPoint = new Point(1, 1);
+            veil.GradientStops.Add(new GradientStop(Color.FromArgb(206, darkBase.R, darkBase.G, darkBase.B), 0));
+            veil.GradientStops.Add(new GradientStop(Color.FromArgb(232, 7, 8, 12), 0.52));
+            veil.GradientStops.Add(new GradientStop(Color.FromArgb(242, 5, 6, 9), 1));
+            veil.Freeze();
+            dc.DrawRectangle(veil, null, new Rect(0, 0, w, h));
+
+            DrawAmbientGlow(dc, w, h, new Point(0.16, -0.05), 0.48, 0.63, primary, 72);
+            DrawAmbientGlow(dc, w, h, new Point(0.86, 1.06), 0.40, 0.55, secondary, 50);
+            DrawAmbientGlow(dc, w, h, new Point(1.02, 0.35), 0.36, 0.46, tertiary, 38);
+            DrawAmbientGlow(dc, w, h, new Point(0.50, 0.02), 0.34, 0.40, Palette.Mix(primary, secondary, 0.5), 26);
+            DrawAmbientGlow(dc, w, h, new Point(0.94, 0.96), 0.42, 0.64, Color.FromRgb(255, 122, 61), 112);
+            DrawAmbientGlow(dc, w, h, new Point(0.04, 0.96), 0.36, 0.56, Color.FromRgb(255, 61, 154), 88);
+            DrawAmbientGlow(dc, w, h, new Point(0.68, 0.0), 0.32, 0.42, Color.FromRgb(164, 75, 255), 70);
+
+            // Saturated top accent line.
+            LinearGradientBrush topAccent = new LinearGradientBrush();
+            topAccent.StartPoint = new Point(0, 0);
+            topAccent.EndPoint = new Point(1, 0);
+            topAccent.GradientStops.Add(new GradientStop(Color.FromArgb(190, primary.R, primary.G, primary.B), 0));
+            topAccent.GradientStops.Add(new GradientStop(Color.FromArgb(170, secondary.R, secondary.G, secondary.B), 0.5));
+            topAccent.GradientStops.Add(new GradientStop(Color.FromArgb(190, tertiary.R, tertiary.G, tertiary.B), 1));
+            topAccent.Freeze();
+            dc.DrawRectangle(topAccent, null, new Rect(0, 0, w, 3));
 
             // Architectural grid, intentionally barely visible.
-            Pen gridPen = new Pen(Palette.A(255, 255, 255, 8), 1.0);
+            Pen gridPen = new Pen(Palette.A(255, 255, 255, 9), 1.0);
             gridPen.Freeze();
             double step = 72;
             for (double x = 36; x < w; x += step) dc.DrawLine(gridPen, new Point(x, 0), new Point(x, h));
             for (double y = 36; y < h; y += step) dc.DrawLine(gridPen, new Point(0, y), new Point(w, y));
 
-            // Diagonal "redline" strokes in the upper-right corner.
-            Pen redLine1 = new Pen(Palette.A(255, 60, 80, 30), 1.4);
-            Pen redLine2 = new Pen(Palette.A(255, 60, 80, 15), 1.0);
-            redLine1.Freeze();
-            redLine2.Freeze();
-            dc.DrawLine(redLine1, new Point(w * 0.72, 0), new Point(w * 0.91, h * 0.26));
-            dc.DrawLine(redLine1, new Point(w * 0.76, 0), new Point(w * 0.95, h * 0.26));
-            dc.DrawLine(redLine2, new Point(w * 0.80, 0), new Point(w * 0.99, h * 0.26));
-            dc.DrawLine(redLine2, new Point(w * 0.64, 0), new Point(w * 0.83, h * 0.26));
+            // Diagonal colour strokes in the upper-right corner (brand red + theme hues).
+            Pen lineA = new Pen(Palette.A(primary, 46), 1.5);
+            Pen lineB = new Pen(Palette.A(secondary, 28), 1.2);
+            Pen lineC = new Pen(Palette.A(tertiary, 22), 1.0);
+            lineA.Freeze();
+            lineB.Freeze();
+            lineC.Freeze();
+            dc.DrawLine(lineA, new Point(w * 0.72, 0), new Point(w * 0.91, h * 0.26));
+            dc.DrawLine(lineA, new Point(w * 0.76, 0), new Point(w * 0.95, h * 0.26));
+            dc.DrawLine(lineB, new Point(w * 0.80, 0), new Point(w * 0.99, h * 0.26));
+            dc.DrawLine(lineC, new Point(w * 0.64, 0), new Point(w * 0.83, h * 0.26));
+        }
+
+        private static void DrawAmbientGlow(DrawingContext dc, double w, double h, Point center,
+            double radiusX, double radiusY, Color color, byte alpha)
+        {
+            RadialGradientBrush glow = new RadialGradientBrush();
+            glow.Center = center;
+            glow.GradientOrigin = center;
+            glow.RadiusX = radiusX;
+            glow.RadiusY = radiusY;
+            glow.GradientStops.Add(new GradientStop(Color.FromArgb(alpha, color.R, color.G, color.B), 0));
+            glow.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(alpha * 0.38), color.R, color.G, color.B), 0.5));
+            glow.GradientStops.Add(new GradientStop(Color.FromArgb(0, color.R, color.G, color.B), 1));
+            glow.Freeze();
+            dc.DrawRectangle(glow, null, new Rect(0, 0, w, h));
         }
     }
 
@@ -218,6 +265,68 @@ namespace RedlineControl
         public string LabelFormat = "{0:0}%";
         public bool ShowTimeline = true;
 
+        private double _reveal = 1.0;
+        private bool _revealPending = true;
+        private bool _animating;
+        private DateTime _animStart;
+
+        public LineChart()
+        {
+            IsVisibleChanged += delegate(object sender, DependencyPropertyChangedEventArgs e)
+            {
+                if ((bool)e.NewValue)
+                {
+                    _revealPending = true;
+                    StartRevealIfReady();
+                }
+            };
+            Unloaded += delegate
+            {
+                if (_animating)
+                {
+                    CompositionTarget.Rendering -= OnRendering;
+                    _animating = false;
+                }
+            };
+        }
+
+        private void StartRevealIfReady()
+        {
+            if (!IsVisible) return;
+            bool hasData = false;
+            foreach (ChartSeries s in _series)
+            {
+                if (s.Values != null && s.Values.Length > 1) { hasData = true; break; }
+            }
+            if (!hasData) return;
+            _revealPending = false;
+            _reveal = 0;
+            _animStart = DateTime.UtcNow;
+            if (!_animating)
+            {
+                _animating = true;
+                CompositionTarget.Rendering += OnRendering;
+            }
+            InvalidateVisual();
+        }
+
+        private void OnRendering(object sender, EventArgs e)
+        {
+            double elapsed = (DateTime.UtcNow - _animStart).TotalSeconds;
+            double p = elapsed / 1.15;
+            if (p >= 1.0)
+            {
+                _reveal = 1.0;
+                _animating = false;
+                CompositionTarget.Rendering -= OnRendering;
+            }
+            else
+            {
+                _reveal = p * p * (3.0 - 2.0 * p);
+            }
+            InvalidateVisual();
+        }
+
         public void AddSeries(string name, Color color, bool fill = false, double thickness = 2.2)
         {
             ChartSeries s = new ChartSeries();
@@ -233,6 +342,7 @@ namespace RedlineControl
         {
             if (index < 0 || index >= _series.Count) return;
             _series[index].Values = values ?? new double[0];
+            if (_revealPending) StartRevealIfReady();
             InvalidateVisual();
         }
 
@@ -353,27 +463,49 @@ namespace RedlineControl
         private void DrawSegment(DrawingContext dc, ChartSeries s, Rect plot, List<Point> pts)
         {
             if (pts.Count == 0) return;
-            if (s.Fill && pts.Count >= 2)
+            pts = SmoothDisplayPoints(pts);
+
+            // Progressive left-to-right drawing: reveal only the first part of the
+            // series while the entrance animation is running.
+            List<Point> visible = pts;
+            if (_reveal < 0.999 && pts.Count >= 2)
+            {
+                double f = 1.0 + (pts.Count - 1) * Math.Max(0.0, _reveal);
+                int full = Math.Min(pts.Count, (int)Math.Floor(f));
+                double frac = f - Math.Floor(f);
+                visible = new List<Point>();
+                for (int i = 0; i < full; i++) visible.Add(pts[i]);
+                if (frac > 0.001 && full < pts.Count)
+                {
+                    Point a = pts[full - 1];
+                    Point b = pts[full];
+                    visible.Add(new Point(a.X + (b.X - a.X) * frac, a.Y + (b.Y - a.Y) * frac));
+                }
+            }
+            if (visible.Count == 0) return;
+
+            if (s.Fill && visible.Count >= 2)
             {
                 StreamGeometry area = new StreamGeometry();
                 using (StreamGeometryContext ctx = area.Open())
                 {
-                    ctx.BeginFigure(new Point(pts[0].X, plot.Bottom + 1), true, true);
-                    for (int i = 0; i < pts.Count; i++) ctx.LineTo(pts[i], true, false);
-                    ctx.LineTo(new Point(pts[pts.Count - 1].X, plot.Bottom + 1), true, false);
+                    ctx.BeginFigure(new Point(visible[0].X, plot.Bottom + 1), true, true);
+                    ctx.LineTo(visible[0], false, false);
+                    AddSmoothBezier(ctx, visible);
+                    ctx.LineTo(new Point(visible[visible.Count - 1].X, plot.Bottom + 1), false, false);
                 }
                 area.Freeze();
-                LinearGradientBrush fill = new LinearGradientBrush(Color.FromArgb(62, s.Color.R, s.Color.G, s.Color.B), Color.FromArgb(0, s.Color.R, s.Color.G, s.Color.B), 90);
+                LinearGradientBrush fill = new LinearGradientBrush(Color.FromArgb(68, s.Color.R, s.Color.G, s.Color.B), Color.FromArgb(0, s.Color.R, s.Color.G, s.Color.B), 90);
                 fill.Freeze();
                 dc.DrawGeometry(fill, null, area);
             }
-            if (pts.Count >= 2)
+            if (visible.Count >= 2)
             {
                 StreamGeometry line = new StreamGeometry();
                 using (StreamGeometryContext ctx = line.Open())
                 {
-                    ctx.BeginFigure(pts[0], false, false);
-                    for (int i = 1; i < pts.Count; i++) ctx.LineTo(pts[i], true, true);
+                    ctx.BeginFigure(visible[0], false, false);
+                    AddSmoothBezier(ctx, visible);
                 }
                 line.Freeze();
                 Pen pen = new Pen(Palette.B(s.Color), s.Thickness);
@@ -383,9 +515,52 @@ namespace RedlineControl
                 pen.Freeze();
                 dc.DrawGeometry(null, pen, line);
             }
-            Point last = pts[pts.Count - 1];
+            Point last = visible[visible.Count - 1];
             dc.DrawEllipse(Palette.A(s.Color, 42), null, last, 6.5, 6.5);
             dc.DrawEllipse(Palette.B(s.Color), null, last, 2.7, 2.7);
+        }
+
+        private static List<Point> SmoothDisplayPoints(List<Point> pts)
+        {
+            if (pts.Count < 5) return pts;
+            double[] kernel = new double[] { 0.06, 0.24, 0.40, 0.24, 0.06 };
+            List<Point> smoothed = new List<Point>(pts.Count);
+            smoothed.Add(pts[0]);
+            for (int i = 1; i < pts.Count - 1; i++)
+            {
+                double sum = 0, weight = 0;
+                for (int k = -2; k <= 2; k++)
+                {
+                    int idx = i + k;
+                    if (idx < 0 || idx >= pts.Count) continue;
+                    double w = kernel[k + 2];
+                    sum += pts[idx].Y * w;
+                    weight += w;
+                }
+                smoothed.Add(new Point(pts[i].X, weight > 0 ? sum / weight : pts[i].Y));
+            }
+            smoothed.Add(pts[pts.Count - 1]);
+            return smoothed;
+        }
+
+        private static void AddSmoothBezier(StreamGeometryContext ctx, List<Point> pts)
+        {
+            if (pts.Count < 2) return;
+            const double tension = 1.0;
+            for (int i = 0; i < pts.Count - 1; i++)
+            {
+                Point p0 = pts[Math.Max(i - 1, 0)];
+                Point p1 = pts[i];
+                Point p2 = pts[i + 1];
+                Point p3 = pts[Math.Min(i + 2, pts.Count - 1)];
+                Point c1 = new Point(
+                    p1.X + (p2.X - p0.X) * tension / 6.0,
+                    p1.Y + (p2.Y - p0.Y) * tension / 6.0);
+                Point c2 = new Point(
+                    p2.X - (p3.X - p1.X) * tension / 6.0,
+                    p2.Y - (p3.Y - p1.Y) * tension / 6.0);
+                ctx.BezierTo(c1, c2, p2, true, true);
+            }
         }
     }
 }
