@@ -20,7 +20,7 @@ namespace RedlineControl
 {
     public partial class MainWindow : Window
     {
-        public const string AppVersion = "1.2.0";
+        public const string AppVersion = "1.2.1";
 
         private readonly AppSettings _settings;
         private readonly bool _previewMode;

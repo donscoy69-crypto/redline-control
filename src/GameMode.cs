@@ -390,6 +390,7 @@ namespace RedlineControl
         private long _pingCount;
 
         private Process _presentMon;
+        private string _presentMonSession;
         private DateTime _presentMonStarted = DateTime.MinValue;
         private DateTime _lastPresentRow = DateTime.MinValue;
         private int _presentMonRestartCount;
@@ -655,10 +656,10 @@ namespace RedlineControl
             }
             try
             {
-                string sessionName = "RedlineControl-" + game.Pid + "-" + DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture);
-                string args = "--process_id " + game.Pid
+                string sessionName = PresentMonSessions.SessionName;
+                string args = "--process_name " + Quote(ExeName(game.ProcessName))
                     + " --output_stdout --no_console_stats --exclude_dropped --terminate_on_proc_exit"
-                    + " --session_name " + sessionName;
+                    + " --session_name " + sessionName + " --stop_existing_session";
                 ProcessStartInfo psi = new ProcessStartInfo();
                 psi.FileName = path;
                 psi.Arguments = args;
@@ -677,10 +678,11 @@ namespace RedlineControl
                 p.BeginOutputReadLine();
                 p.BeginErrorReadLine();
                 _presentMon = p;
+                _presentMonSession = sessionName;
                 _presentMonStarted = DateTime.UtcNow;
                 _lastPresentRow = DateTime.MinValue;
                 _presentMonRestartCount = 0;
-                _presentMonStatus = "Запуск PresentMon…";
+                _presentMonStatus = "Идёт запуск PresentMon…";
             }
             catch (Exception ex)
             {
@@ -701,6 +703,7 @@ namespace RedlineControl
             _presentMonStatus = "Повторный запуск…";
             GameSessionInfo g = _activeGame;
             StopPresentMon();
+            PresentMonSessions.StopAll();
             StartPresentMonByProcessName(g);
         }
 
@@ -711,11 +714,11 @@ namespace RedlineControl
             if (!File.Exists(path)) return;
             try
             {
-                string processName = Path.GetFileNameWithoutExtension(game.ProcessName);
-                string sessionName = "RedlineControl-" + game.Pid + "-name-" + DateTime.UtcNow.Ticks.ToString(CultureInfo.InvariantCulture);
+                string processName = ExeName(game.ProcessName);
+                string sessionName = PresentMonSessions.SessionName;
                 string args = "--process_name " + Quote(processName)
                     + " --output_stdout --no_console_stats --exclude_dropped --terminate_on_proc_exit"
-                    + " --session_name " + sessionName;
+                    + " --session_name " + sessionName + " --stop_existing_session";
                 ProcessStartInfo psi = new ProcessStartInfo();
                 psi.FileName = path;
                 psi.Arguments = args;
@@ -734,10 +737,20 @@ namespace RedlineControl
                 p.BeginOutputReadLine();
                 p.BeginErrorReadLine();
                 _presentMon = p;
+                _presentMonSession = sessionName;
                 _presentMonStarted = DateTime.UtcNow;
                 _lastPresentRow = DateTime.MinValue;
+                _presentMonStatus = "Идёт запуск PresentMon…";
             }
             catch { }
+        }
+
+        private static string ExeName(string processName)
+        {
+            string name = Path.GetFileNameWithoutExtension(processName ?? "");
+            if (string.IsNullOrEmpty(name)) name = processName ?? "";
+            if (!name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name += ".exe";
+            return name;
         }
 
         private static string Quote(string value)
@@ -751,11 +764,15 @@ namespace RedlineControl
         {
             Process p = _presentMon;
             _presentMon = null;
+            string sessionName = _presentMonSession;
+            _presentMonSession = null;
             if (p != null)
             {
                 try { if (!p.HasExited) p.Kill(); } catch { }
+                try { if (!p.HasExited) p.WaitForExit(800); } catch { }
                 try { p.Dispose(); } catch { }
             }
+            if (!string.IsNullOrEmpty(sessionName)) PresentMonSessions.Stop(sessionName);
             lock (_sync)
             {
                 _frameTimes.Clear();
@@ -779,6 +796,11 @@ namespace RedlineControl
             if (line.Length == 0) return;
             if (line.IndexOf("access denied", StringComparison.OrdinalIgnoreCase) >= 0)
                 _presentMonStatus = "Нужны права администратора";
+            else if (line.IndexOf("1450", StringComparison.Ordinal) >= 0)
+                _presentMonStatus = "ETW-сессия занята";
+            else if (line.IndexOf("error", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                     line.IndexOf("failed", StringComparison.OrdinalIgnoreCase) >= 0)
+                _presentMonStatus = "Ошибка PresentMon";
         }
 
         private void HandlePresentMonLine(string line)
@@ -804,12 +826,6 @@ namespace RedlineControl
                 }
                 string[] cols = SplitCsv(trimmed);
                 if (cols.Length <= _pmSwapChainIndex && cols.Length <= _pmPidIndex) return;
-                if (_pmPidIndex >= 0 && _activeGame != null && cols.Length > _pmPidIndex)
-                {
-                    int rowPid;
-                    if (int.TryParse(cols[_pmPidIndex].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out rowPid) &&
-                        rowPid != _activeGame.Pid) return;
-                }
                 string key = "all";
                 if (_pmSwapChainIndex >= 0 && cols.Length > _pmSwapChainIndex)
                     key = cols[_pmSwapChainIndex].Trim();

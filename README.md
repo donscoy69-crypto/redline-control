@@ -11,7 +11,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/donscoy69-crypto/redline-control/releases/latest"><img alt="Release" src="https://img.shields.io/badge/release-v1.2.0-FF4D5E?style=for-the-badge" /></a>
+  <a href="https://github.com/donscoy69-crypto/redline-control/releases/latest"><img alt="Release" src="https://img.shields.io/badge/release-v1.2.1-FF4D5E?style=for-the-badge" /></a>
   <img alt="Windows" src="https://img.shields.io/badge/Windows-10%20%7C%2011%20x64-0078D6?style=for-the-badge&logo=windows&logoColor=white" />
   <img alt=".NET Framework" src="https://img.shields.io/badge/.NET%20Framework-4.8-512BD4?style=for-the-badge&logo=dotnet&logoColor=white" />
   <img alt="WPF" src="https://img.shields.io/badge/UI-WPF-FF3347?style=for-the-badge" />
@@ -73,7 +73,7 @@ REDLINE сам выбирает **самый маленький подключё
 
 ## Быстрый старт
 
-1. Скачайте **`REDLINE-Control-1.2.0.zip`** на странице [Releases](https://github.com/donscoy69-crypto/redline-control/releases/latest) и распакуйте в любую папку, например `C:\Apps\REDLINE`.
+1. Скачайте **`REDLINE-Control-1.2.1.zip`** на странице [Releases](https://github.com/donscoy69-crypto/redline-control/releases/latest) и распакуйте в любую папку, например `C:\Apps\REDLINE`.
 2. Для температур процессора, вентиляторов и SMART установите подписанный драйвер **PawnIO 2.2.0** (если он ещё не установлен): [официальный установщик](https://github.com/namazso/PawnIO.Setup/releases/tag/2.2.0).
 3. Запустите **`RedlineControl.exe`** (потребуется подтверждение UAC) или **`RedlineLauncher.exe`** — лаунчер сам попробует запустить закреплённую задачу, а при её отсутствии запросит UAC.
 4. На вкладке **«Управление»** при желании включите **«Автозапуск с Windows»** — REDLINE зарегистрирует задачу планировщика с наивысшими правами и будет стартовать после входа в Windows.
@@ -187,6 +187,7 @@ redline-control/
 ## Проверка
 
 - **Самотест:** 11 из 11 проверок пройдено, 0 ошибок — громкость/mute с восстановлением, переключение и возврат плана питания, удержание экрана, автозапуск, наличие всех инструментов, ping шлюза и `1.1.1.1`, температура CPU через LHM + PawnIO.
+- **Игровой режим и FPS:** проверено на тестовом приложении с именем процесса `Tanki.exe` — HUD получает обновляемый FPS, после выхода из игры PresentMon и его ETW-сессия завершаются; очистка пяти намеренно оставленных зависших сессий при старте не мешает новому захвату FPS.
 - **Живая телеметрия:** проверено на Windows 10 Pro 22H2, Intel Xeon E5-2666 v3 (10 ядер / 20 потоков), NVIDIA GeForce GTX 1650 4 ГБ, 16 ГБ ОЗУ. В простое: CPU 35–39 °C, GPU 51–57 °C, NVMe 43–44 °C.
 - **Дисплей:** окно 1600×900 в полноэкранном режиме поверх оболочки на малом экране; верхние панели на двух других мониторах остаются на месте. На 1920×1080 работает полноразмерная сетка.
 - **Скриншоты:** 10 кадров 1600×900 + полноразмерный обзор 1920×1048; личные идентификаторы замаскированы.

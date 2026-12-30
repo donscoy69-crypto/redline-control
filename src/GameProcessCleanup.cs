@@ -34,6 +34,7 @@ namespace RedlineControl
                 }
             }
             catch { }
+            try { PresentMonSessions.StopAll(); } catch { }
         }
     }
 }
